@@ -29,20 +29,14 @@ Cut only waiting. Keep the actions and their order. Say or show **“Waiting was
 
 ## Caption data
 
-After the last merge, run the checker from the kit’s checkout. Substitute the fresh repository, the spec issue number, and the UTC time saved at the first prompt.
-
-```sh
-python3 -I launch/check.py --repo example/fresh-todo --spec 10 --first-prompt 2030-01-02T10:00:00Z
-```
-
-The checker uses the current GitHub login to read the spec, its sub-issues, and their closing pull requests. It prints JSON with their links, the first prompt, the last verified merge into the demo’s default branch, and the elapsed seconds. It refuses an incomplete read or a ticket still waiting for a merged pull request.
+After the last merge, follow [OpenWiz #3542](https://github.com/openwizdev/OpenWiz/issues/3542) to collect the caption data with the checker delivered by [OpenWiz #3999](https://github.com/openwizdev/OpenWiz/issues/3999). Use the fresh repository, the spec issue number, and the UTC time saved at the first prompt.
 
 Keep the caption data and recording with the owner’s launch evidence. Review what is visible before using either in the launch video.
 
 ## Test the kit
 
 ```sh
-python3 -I launch/test_launch.py -v
+sh launch/test_reset.sh
 ```
 
-The tests use a fake `gh` and synthetic data.
+The reset test uses a fake `gh` and synthetic repository names.

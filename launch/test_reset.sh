@@ -72,19 +72,62 @@ test_confirmation() {
     done
 }
 
+test_preview_before_input() {
+    : > "$GH_CALLS"
+    : > "$RESET_OUTPUT"
+    GH_RESULT=0 node --input-type=module - "$launch_dir/reset.sh" <<'NODE'
+import { spawn } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import assert from 'node:assert/strict';
+
+const repo = 'example/fresh-todo';
+const reset = spawn('sh', [process.argv[2], repo]);
+function fail(message) {
+    if (process.exitCode) return;
+    console.error('FAIL: ' + message);
+    process.exitCode = 1;
+    reset.kill();
+}
+const timer = setTimeout(() => fail('reset did not complete the preview and confirmation exchange'), 5000);
+
+let output = '';
+let confirmed = false;
+reset.stdout.setEncoding('utf8');
+reset.stdout.on('data', chunk => {
+    output += chunk;
+    if (confirmed || !output.includes('Type yes to create it: ')) return;
+
+    try {
+        assert.equal(output,
+            `Create empty private GitHub repository ${repo} using the current gh login.\nType yes to create it: `);
+        assert.equal(readFileSync(process.env.GH_CALLS, 'utf8'), '');
+        confirmed = true;
+        reset.stdin.end('yes\n');
+    } catch (error) {
+        fail(error.message);
+    }
+});
+reset.on('close', code => {
+    clearTimeout(timer);
+    if (!confirmed) fail('reset exited without printing its plan before input');
+    else if (code !== 0) fail('confirmed reset exited with status ' + code);
+});
+NODE
+}
+
 test_cancellation() {
     for answer in no y 'yes ' ''; do
         run_reset "$answer
 " 0 fresh-todo
         expect_status 1 'declined creation'
         expect_no_calls 'declined creation'
-        expect_diagnostic 'Canceled. No repository created.' "$scratch/stderr"
+        expect_diagnostic 'Canceled. No repository created.'
     done
     for input in '' yes; do
         run_reset "$input" 0 fresh-todo
         expect_status 1 'end of input'
         expect_no_calls 'end of input'
-        expect_diagnostic 'Canceled. No repository created.' "$scratch/stderr"
+        expect_diagnostic 'Canceled. No repository created.'
     done
 }
 
@@ -95,7 +138,7 @@ test_invalid_name() {
 ' 0 "$repo"
         expect_status 2 'invalid name'
         expect_no_calls 'invalid name'
-        expect_diagnostic 'Usage: launch/reset.sh [OWNER/]NAME' "$scratch/stderr"
+        expect_diagnostic 'Usage: launch/reset.sh [OWNER/]NAME'
     done
     run_reset '' 0
     expect_status 2 'missing argument'
@@ -113,7 +156,7 @@ test_gh_failure() {
 }
 
 failures=0
-for test in test_confirmation test_cancellation test_invalid_name test_gh_failure; do
+for test in test_confirmation test_preview_before_input test_cancellation test_invalid_name test_gh_failure; do
     set +e
     (set -e; "$test")
     result=$?
